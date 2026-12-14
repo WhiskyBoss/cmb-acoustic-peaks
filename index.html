@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CMB 聲學峰 CMB Acoustic Peaks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#0a0818;color:#ece9f8;line-height:1.55}
+header{padding:28px 18px 10px;max-width:1100px;margin:auto}h1{margin:0;font-size:clamp(26px,5vw,44px)}h1 span{color:#c4a6ff;font-size:.55em;display:block;letter-spacing:.04em}
+.sub{color:#b8b0d8;max-width:780px}main{max-width:1100px;margin:auto;padding:12px 18px 30px;display:grid;gap:16px}
+.card{background:linear-gradient(160deg,#1a1438,#110e2a);border:1px solid #382c6e;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.ctl label{display:flex;justify-content:space-between;font-size:14px;color:#d3cbf2}
+input[type=range]{width:100%;accent-color:#ffb454}button{background:#2a2060;color:#ece9f8;border:1px solid #4c3c96;border-radius:999px;padding:8px 14px;cursor:pointer;margin:3px}button:hover,button.on{background:#ffb454;color:#201304;border-color:#ffb454}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stat{background:#0d0a24;border:1px solid #2e2470;border-radius:12px;padding:12px}.stat b{display:block;font-size:20px;color:#ffd28a}.stat span{font-size:12px;color:#a99fd0}
+canvas{width:100%;height:320px;display:block;background:#0a0720;border-radius:12px}h2{margin:4px 0 10px;font-size:19px}.note{color:#a99fd0;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid #2e2470;text-align:right}th{color:#c4a6ff}
+footer{max-width:1100px;margin:auto;padding:0 18px 34px;color:#8f86b8;font-size:13px}
+@media(max-width:560px){canvas{height:240px}}
+</style></head><body>
+<header><h1>CMB 聲學峰 <span>CMB ACOUSTIC PEAKS · 示意模型</span></h1>
+<p class="sub">光子—重子電漿在再結合前像彈簧一樣振盪：重力壓縮、輻射壓力反彈。把振盪投影到天空，就得到 C<sub>ℓ</sub> 的聲學峰——第一峰在 ℓ≈220，是宇宙幾何的標尺。</p></header>
+<main>
+<section class="card"><h2>參數（示意模型）</h2>
+<div><button data-preset="planck" class="on">Planck 標準</button><button data-preset="hibaryon">高重子</button><button data-preset="lowmatter">低物質</button><button data-preset="nodamp">無 Silk 阻尼</button><button data-preset="closed">封閉宇宙</button></div>
+<div class="grid" style="margin-top:12px">
+<div class="ctl"><label>Ω<sub>b</sub>h² 重子密度<b id="v-obh2"></b></label><input id="in-obh2" type="range" min="0.005" max="0.05" step="0.0005" value="0.0224"></div>
+<div class="ctl"><label>Ω<sub>m</sub> 物質<b id="v-om"></b></label><input id="in-om" type="range" min="0.1" max="0.6" step="0.005" value="0.315"></div>
+<div class="ctl"><label>H₀（km/s/Mpc）<b id="v-h0"></b></label><input id="in-h0" type="range" min="50" max="90" step="0.5" value="67.4"></div>
+<div class="ctl"><label>Ω<sub>Λ</sub> 暗能量<b id="v-ode"></b></label><input id="in-ode" type="range" min="0.3" max="0.9" step="0.005" value="0.685"></div>
+<div class="ctl"><label>Silk 阻尼強度 ×<b id="v-damp"></b></label><input id="in-damp" type="range" min="0" max="2" step="0.05" value="1"></div>
+<div class="ctl"><label>振盪模式 ℓ<b id="v-ell"></b></label><input id="in-ell" type="range" min="50" max="1500" step="10" value="220"></div>
+</div><p class="note">再結合紅移固定 z*≈1090。聲速 c<sub>s</sub>=c/√[3(1+R)]，R=3ρ<sub>b</sub>/4ρ<sub>γ</sub> 為重子負載；聲學視界 r<sub>s</sub> 由積分 ∫c<sub>s</sub>dt/a 真實算出，投影 ℓ<sub>A</sub>=πD<sub>M</sub>(z*)/r<sub>s</sub>。</p></section>
+
+<section class="card"><h2>關鍵量</h2><div class="stats" id="stats"></div></section>
+
+<section class="card"><h2>D<sub>ℓ</sub> = ℓ(ℓ+1)C<sub>ℓ</sub>/2π 功率譜（μK²，示意）</h2><canvas id="cv1" width="1000" height="420"></canvas>
+<div id="peaks"></div>
+<p class="note">奇數峰（壓縮）因重子負載而增強、偶數峰（稀疏）相對抑制——峰高比直接量測 Ω<sub>b</sub>；高 ℓ 端被 Silk 擴散阻尼指數壓低。</p></section>
+
+<section class="card"><h2>光子—重子振盪器 Θ(η)（選定 ℓ 模式，RK4 積分）</h2><canvas id="cv2" width="1000" height="360"></canvas>
+<p class="note">振盪方程式 Θ″ + [R′/(1+R)]Θ′ + k²Θ/[3(1+R)] = −k²Ψ/3（共形時間 η、c=1、Ψ 為玩具位勢），k≈ℓ/D<sub>M</sub>(z*)。再結合瞬間凍結的相位決定該 ℓ 的峰或谷。</p></section>
+
+<section class="card"><h2>方法與限制（示意模型）</h2>
+<p class="note">r<sub>s</sub>、D<sub>M</sub>(z*)、R*、ℓ<sub>A</sub> 由弗里德曼積分真實計算；C<sub>ℓ</sub> 形狀為<b>示意模型</b>：Sachs–Wolfe 平台 + 帶相位移 φ≈0.27 的餘弦振盪（峰在 ℓ<sub>n</sub>≈(n−φ)ℓ<sub>A</sub>）× 重子負載奇偶調制 × Silk 阻尼 exp[−(ℓ/ℓ<sub>D</sub>)²]，振幅校準至第一峰約 5600 μK²。未含偏振、透鏡、ISW 細節與再電離；精密結果需 CAMB/CLASS 等 Boltzmann 求解器。</p></section>
+</main>
+<footer>免責聲明：本頁為非營利教育用途的示意模型，C<sub>ℓ</sub> 曲線為教學近似而非觀測數據或研究級計算。</footer>
+<script>
+"use strict";
+var C_KMS=299792.458, ZSTAR=1090, ASTAR=1/(1+ZSTAR);
+var state={obh2:0.0224,Om:0.315,H0:67.4,Ode:0.685,damp:1,ell:220};
+function derived(p){p=p||state;var h=p.H0/100,Ob=p.obh2/(h*h),Og=2.469e-5/(h*h),Or=4.18e-5/(h*h); /* Or h^2 incl. neutrinos */
+ return{h:h,Ob:Ob,Og:Og,Or:Or,Ok:1-p.Om-p.Ode-Or};}
+function E(z,p){var d=derived(p),s=1+z;return Math.sqrt(Math.max(0,d.Or*s*s*s*s+p.Om*s*s*s+d.Ok*s*s+p.Ode));}
+function simpson(f,a,b,n){if(n%2)n++;var h=(b-a)/n,s=f(a)+f(b);for(var i=1;i<n;i++)s+=f(a+i*h)*(i%2?4:2);return s*h/3;}
+function Rload(a,p){var d=derived(p);return 3*d.Ob*a/(4*d.Og);} /* R(a) */
+/* comoving distance to z (Mpc): Dc=(c/H0)∫_{a(z)}^1 da/sqrt(Or+Om a+Ok a^2+Ode a^4), a=u^2 */
+function comoving(z,p){p=p||state;var d=derived(p),umin=Math.sqrt(1/(1+z));
+ return (C_KMS/p.H0)*simpson(function(u){var den=Math.sqrt(Math.max(1e-30,d.Or+p.Om*u*u+d.Ok*Math.pow(u,4)+p.Ode*Math.pow(u,8)));
+  return 2*u/den;},umin,1,4000);}
+function transverse(z,p){p=p||state;var d=derived(p),dc=comoving(z,p),dh=C_KMS/p.H0;
+ if(Math.abs(d.Ok)<1e-9)return dc;var s=Math.sqrt(Math.abs(d.Ok));
+ return d.Ok>0?dh/s*Math.sinh(s*dc/dh):dh/s*Math.sin(s*dc/dh);}
+/* sound horizon rs = ∫0^a* cs da/(a^2 H), cs=c/sqrt(3(1+R)); a=u^2 substitution */
+function soundHorizon(p){p=p||state;var d=derived(p);
+ return (C_KMS/p.H0)*simpson(function(u){var a=u*u;
+  var den=Math.sqrt(d.Or+p.Om*a+d.Ok*a*a+p.Ode*a*a*a*a);
+  var cs=1/Math.sqrt(3*(1+Rload(a,p)));
+  return den>0?2*u*cs/den:0;},0,Math.sqrt(ASTAR),2000);}
+function scales(p){p=p||state;var d=derived(p),rs=soundHorizon(p),dm=transverse(ZSTAR,p);
+ var theta=rs/dm,lA=Math.PI/theta;
+ var omh2=p.Om*d.h*d.h;
+ var phi=0.267*Math.pow(omh2/0.143,-0.10)*Math.pow(p.obh2/0.0224,0.05);
+ phi=Math.max(0.15,Math.min(0.4,phi));
+ var lD=1350*Math.pow(p.obh2/0.0224,0.35)*Math.pow(omh2/0.143,0.25); /* Silk scale, toy fit */
+ return{rs:rs,Dm:dm,thetaDeg:theta*180/Math.PI,lA:lA,phi:phi,lD:lD,Rstar:Rload(ASTAR,p),Ob:d.Ob,Ok:d.Ok};}
+/* Toy D_l spectrum (uK^2), 示意模型 */
+function Dl(ell,p,sc){p=p||state;sc=sc||scales(p);if(ell<2)return 0;
+ var sw=1050*Math.pow(ell/10,-0.12)/(1+Math.pow(ell/28,2.2))*2.2; /* SW plateau -> falls */
+ var x=ell/sc.lA;
+ var B=0.25*sc.Rstar/(1+sc.Rstar)+0.05; /* baryon-loading zero-point shift */
+ var osc=Math.pow(B-Math.cos(Math.PI*(x+sc.phi)),2); /* odd peaks (cos=-1) enhanced */
+ var env=1/(1+Math.pow(ell/1100,1.8));
+ var silk=p.damp>0?Math.exp(-Math.pow(p.damp*ell/sc.lD,2)):1;
+ var acoustic=4600*osc*env*silk*(1-Math.exp(-Math.pow(ell/90,2)));
+ return sw+acoustic;}
+function spectrum(p,lmax){p=p||state;var sc=scales(p),out=[];
+ for(var l=2;l<=(lmax||2000);l+=2)out.push([l,Dl(l,p,sc)]);return out;}
+function findPeaks(p){p=p||state;var sp=spectrum(p,2000),peaks=[];
+ for(var i=2;i<sp.length-2;i++){var l=sp[i][0];
+  if(l<80)continue;
+  if(sp[i][1]>sp[i-1][1]&&sp[i][1]>=sp[i+1][1]&&sp[i][1]>sp[i-2][1]&&sp[i][1]>=sp[i+2][1]){
+   if(peaks.length&&l-peaks[peaks.length-1][0]<60)continue;peaks.push(sp[i]);}}
+ return peaks;}
+/* --- photon-baryon oscillator ODE in conformal time eta (Mpc) --- */
+function etaTable(p){p=p||state;var d=derived(p),N=240,tab=[],eta=0,prevA=0,prevF=0;
+ for(var i=0;i<=N;i++){var a=ASTAR*Math.pow(i/N,2); /* denser early */
+  var den=Math.sqrt(Math.max(1e-30,d.Or+p.Om*a+d.Ok*a*a+p.Ode*a*a*a*a));
+  var f=a>0?1/den:1/Math.sqrt(d.Or); /* deta/da = (c/H0)/sqrt(Or+Om a+...) */
+  if(i>0)eta+=(f+prevF)/2*(a-prevA);
+  tab.push([eta*(C_KMS/p.H0),a]);prevA=a;prevF=f;}
+ return tab;}
+function aOfEta(tab,eta){if(eta<=0)return 0;var lo=0,hi=tab.length-1;
+ while(lo<hi){var mid=(lo+hi)>>1;if(tab[mid][0]<eta)lo=mid+1;else hi=mid;}
+ var i=Math.max(1,lo),e0=tab[i-1][0],e1=tab[i][0];
+ return tab[i-1][1]+(tab[i][1]-tab[i-1][1])*(e1>e0?(eta-e0)/(e1-e0):0);}
+function oscillator(ell,p){p=p||state;var sc=scales(p),k=ell/sc.Dm,tab=etaTable(p);
+ var etaStar=tab[tab.length-1][0],Psi=-1,N=1600,h=etaStar/N;
+ var y=-Psi/2,v=0,out=[[0,y]]; /* superhorizon Theta0=-Psi/2 */
+ function deriv(eta,y,v){var a=aOfEta(tab,eta),R=Rload(a,p);
+  var a2=aOfEta(tab,Math.min(etaStar,eta+2)),Rp=(Rload(a2,p)-R)/Math.max(1e-9,Math.min(etaStar,eta+2)-eta);
+  return[v,-(Rp/(1+R))*v-k*k*y/(3*(1+R))-k*k*Psi/3];}
+ for(var i=0;i<N;i++){var eta=i*h;
+  var d1=deriv(eta,y,v),d2=deriv(eta+h/2,y+d1[0]*h/2,v+d1[1]*h/2),
+      d3=deriv(eta+h/2,y+d2[0]*h/2,v+d2[1]*h/2),d4=deriv(eta+h,y+d3[0]*h,v+d3[1]*h);
+  y+=h*(d1[0]+2*d2[0]+2*d3[0]+d4[0])/6;v+=h*(d1[1]+2*d2[1]+2*d3[1]+d4[1])/6;
+  if(i%8===0||i===N-1)out.push([(eta+h)/etaStar,y]);}
+ return{series:out,etaStar:etaStar,k:k,final:y};}
+function fmt(x,d){return isFinite(x)?x.toLocaleString("en-US",{maximumFractionDigits:d==null?1:d}):"—";}
+function ctxOf(id){var cv=document.getElementById(id);if(!cv)return null;
+ try{return cv.getContext&&cv.getContext("2d");}catch(e){return null;}}
+function draw(){
+ var sc=scales(state),peaks=findPeaks(state);
+ var items=[[fmt(sc.rs,1)+" Mpc","聲學視界 rs"],[fmt(sc.Dm,0)+" Mpc","至 z* 橫向共動距離"],
+ [fmt(sc.thetaDeg,3)+"°","聲學角尺度 θ*"],[fmt(sc.lA,0),"聲學尺度 ℓA=π/θ*"],
+ [fmt(sc.Rstar,2),"重子負載 R*"],[fmt(sc.lD,0),"Silk 阻尼尺度 ℓD（示意）"],
+ [peaks.length?fmt(peaks[0][0],0):"—","第一峰 ℓ₁"],[peaks.length?fmt(peaks[0][1],0)+" μK²":"—","第一峰高度 Dℓ"]];
+ document.getElementById("stats").innerHTML=items.map(function(i){return '<div class="stat"><b>'+i[0]+'</b><span>'+i[1]+'</span></div>';}).join("");
+ document.getElementById("peaks").innerHTML="<table><tr><th>峰</th>"+peaks.slice(0,6).map(function(_,i){return "<th>第 "+(i+1)+" 峰</th>";}).join("")+"</tr>"+
+  "<tr><td>ℓ</td>"+peaks.slice(0,6).map(function(p){return "<td>"+p[0]+"</td>";}).join("")+"</tr>"+
+  "<tr><td>Dℓ (μK²)</td>"+peaks.slice(0,6).map(function(p){return "<td>"+fmt(p[1],0)+"</td>";}).join("")+"</tr></table>";
+ [["v-obh2",state.obh2.toFixed(4)],["v-om",state.Om.toFixed(3)],["v-h0",state.H0.toFixed(1)],
+  ["v-ode",state.Ode.toFixed(3)],["v-damp",state.damp.toFixed(2)],["v-ell",String(state.ell)]]
+  .forEach(function(x){document.getElementById(x[0]).textContent=x[1];});
+ plotSpectrum(peaks);plotOsc();
+}
+function plotSpectrum(peaks){var ctx=ctxOf("cv1");if(!ctx)return;var cv=document.getElementById("cv1"),W=cv.width,H=cv.height;
+ ctx.clearRect(0,0,W,H);var sp=spectrum(state,2000),ymax=0;
+ sp.forEach(function(p){ymax=Math.max(ymax,p[1]);});ymax*=1.12;
+ ctx.strokeStyle="#453a8a";ctx.strokeRect(56,20,W-76,H-70);
+ ctx.fillStyle="#d3cbf2";ctx.font="14px sans-serif";ctx.fillText(fmt(ymax,0),4,34);ctx.fillText("ℓ → 2000",W-110,H-24);
+ ctx.strokeStyle="#ffb454";ctx.lineWidth=2.6;ctx.beginPath();
+ sp.forEach(function(p,i){var X=56+(W-76)*p[0]/2000,Y=20+(H-70)*(1-p[1]/ymax);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});ctx.stroke();
+ peaks.slice(0,6).forEach(function(p){var X=56+(W-76)*p[0]/2000,Y=20+(H-70)*(1-p[1]/ymax);
+  ctx.fillStyle="#7ee2a8";ctx.beginPath();ctx.arc(X,Y,5,0,7);ctx.fill();ctx.fillText(String(p[0]),X-12,Y-12);});}
+function plotOsc(){var ctx=ctxOf("cv2");if(!ctx)return;var cv=document.getElementById("cv2"),W=cv.width,H=cv.height;
+ ctx.clearRect(0,0,W,H);var osc=oscillator(state.ell,state),s=osc.series;
+ var ymax=0.2;s.forEach(function(p){ymax=Math.max(ymax,Math.abs(p[1]));});ymax*=1.15;
+ ctx.strokeStyle="#453a8a";ctx.strokeRect(56,20,W-76,H-70);
+ ctx.strokeStyle="#5a4cae";ctx.beginPath();var y0=20+(H-70)/2;ctx.moveTo(56,y0);ctx.lineTo(W-20,y0);ctx.stroke();
+ ctx.fillStyle="#d3cbf2";ctx.font="14px sans-serif";
+ ctx.fillText("Θ(η)  ℓ="+state.ell+"  η*="+fmt(osc.etaStar,0)+" Mpc",62,38);ctx.fillText("η/η* → 1（再結合）",W-190,H-24);
+ ctx.strokeStyle="#8ab4ff";ctx.lineWidth=2.6;ctx.beginPath();
+ s.forEach(function(p,i){var X=56+(W-76)*p[0],Y=y0-(H-70)/2*p[1]/ymax;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});ctx.stroke();}
+function syncInputs(){document.getElementById("in-obh2").value=state.obh2;document.getElementById("in-om").value=state.Om;
+ document.getElementById("in-h0").value=state.H0;document.getElementById("in-ode").value=state.Ode;
+ document.getElementById("in-damp").value=state.damp;document.getElementById("in-ell").value=state.ell;}
+function bind(id,key){var el=document.getElementById(id);if(el)el.addEventListener("input",function(){state[key]=parseFloat(el.value);draw();});}
+bind("in-obh2","obh2");bind("in-om","Om");bind("in-h0","H0");bind("in-ode","Ode");bind("in-damp","damp");bind("in-ell","ell");
+var PRESETS={planck:{obh2:0.0224,Om:0.315,H0:67.4,Ode:0.685,damp:1},
+ hibaryon:{obh2:0.04,Om:0.315,H0:67.4,Ode:0.685,damp:1},
+ lowmatter:{obh2:0.0224,Om:0.2,H0:67.4,Ode:0.8,damp:1},
+ nodamp:{obh2:0.0224,Om:0.315,H0:67.4,Ode:0.685,damp:0},
+ closed:{obh2:0.0224,Om:0.315,H0:67.4,Ode:0.75,damp:1}};
+Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"),function(b){
+ b.addEventListener("click",function(){var p=PRESETS[b.getAttribute("data-preset")];if(!p)return;
+  Object.keys(p).forEach(function(k){state[k]=p[k];});syncInputs();
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"),function(x){x.classList.toggle("on",x===b);});draw();});});
+function setParams(p){Object.keys(p).forEach(function(k){state[k]=p[k];});syncInputs();draw();return scales(state);}
+window.__app={state:state,derived:derived,Rload:Rload,soundHorizon:soundHorizon,transverse:transverse,
+ scales:scales,Dl:Dl,spectrum:spectrum,findPeaks:findPeaks,oscillator:oscillator,setParams:setParams,PRESETS:PRESETS,ZSTAR:ZSTAR};
+draw();
+</script></body></html>
